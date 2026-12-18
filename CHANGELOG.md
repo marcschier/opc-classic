@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3-alpha.2] - 2026-12-18
+
+### Changed
+
+- Updated the .NET SDK from 10.0.403 to 10.0.405 and System.Text.Json and System.IO.Pipelines from 11.0.0 to 11.0.1, retaining the .NET 10 target frameworks and `alpha` release channel.
+
+### Fixed
+
+- The standalone `System.Text.Json` 11.0.1 package includes the fixes for [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Deployments that use `System.Text.Json` from the .NET 10 shared framework must update the deployed runtime to 10.0.16 or later.
+
 ## [0.4.3-alpha.1] - 2026-11-16
 
 ### Changed
