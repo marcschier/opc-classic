@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Included the upstream security fixes tracked by [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89).
+- The standalone `System.Text.Json` 11.0.1 package includes the fixes for [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Deployments that use `System.Text.Json` from the .NET 10 shared framework must update the deployed runtime to 10.0.16 or later.
 
 ## [0.4.3-alpha.1] - 2026-11-16
 
