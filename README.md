@@ -2,16 +2,16 @@
 
 [![Build](https://github.com/marcschier/opc-classic/actions/workflows/build.yml/badge.svg)](https://github.com/marcschier/opc-classic/actions/workflows/build.yml)
 [![Docker test fleet](https://github.com/marcschier/opc-classic/actions/workflows/docker-test-fleet.yml/badge.svg)](https://github.com/marcschier/opc-classic/actions/workflows/docker-test-fleet.yml)
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/)
+[![.NET 10 | 11](https://img.shields.io/badge/.NET-10.0%20%7C%2011.0-512BD4)](https://dotnet.microsoft.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A cross-platform, NativeAOT-compatible **.NET 10** implementation of OPC Classic for clients and servers. Managed DCOM/MSRPC with no Windows COM runtime interop, an XML-DA client over HTTP, source-generated proxies and dispatchers, and self-contained NTLMv2 / Kerberos / SPNEGO authentication.
+A cross-platform, NativeAOT-compatible **.NET 10 and .NET 11** implementation of OPC Classic for clients and servers. Managed DCOM/MSRPC with no Windows COM runtime interop, an XML-DA client over HTTP, source-generated proxies and dispatchers, and self-contained NTLMv2 / Kerberos / SPNEGO authentication.
 
 > **Status — alpha preview.**
 
 ## What you get
 
-- **Cross-platform OPC Classic** — DA (1.0 / 2.05a / 3.0), AE 1.10, HDA 1.20, Batch 2.00, Commands, Complex Data, DX, Security, and an XML-DA client over HTTP. Runs on Windows, Linux, and macOS (.NET 10). No call to native OS code other than what .net provides.
+- **Cross-platform OPC Classic** — DA (1.0 / 2.05a / 3.0), AE 1.10, HDA 1.20, Batch 2.00, Commands, Complex Data, DX, Security, and an XML-DA client over HTTP. Runs on Windows, Linux, and macOS (.NET 10 and .NET 11). No call to native OS code other than what .net provides.
 - **Managed DCOM/MSRPC stack** — full MS-DCOM PDU framing, NDR marshaling, OBJREF/ORPC, packet integrity + privacy, channel binding (RFC 5056/5929). No `[ComImport]`, no Windows COM runtime dependency.
 - **Mechanism-neutral authentication** — NTLMv2, direct Kerberos, and Kerberos-first SPNEGO clients and managed-listener acceptors, with explicit NTLM fallback policy, `mechListMIC`, packet integrity/privacy, channel binding, keytab/password credential providers, and principal mapping.
 - **Source-generated proxies and dispatchers** — Roslyn `IIncrementalGenerator` emits client proxies and server dispatchers for the 253 audited production method shapes. The strict migration manifest contains zero unsupported diagnostics, suppressions, or hand-written wire fallbacks.
@@ -83,7 +83,7 @@ Start with the [documentation hub](docs/README.md). Common entry points:
 
 ## Build from source
 
-Requires the .NET 10 SDK pinned by [global.json](global.json):
+Requires the .NET 11 SDK pinned by [global.json](global.json), plus the .NET 10 runtime to run the `net10.0` tests and samples:
 
 ```powershell
 dotnet restore Opc.Classic.slnx

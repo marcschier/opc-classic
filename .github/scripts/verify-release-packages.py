@@ -41,6 +41,37 @@ PACKAGE_IDS = (
     "Opc.Classic.Xml",
 )
 
+LIBRARY_TARGET_FRAMEWORKS = ("net10.0", "net11.0")
+
+# Roslyn components ship netstandard2.0 analyzers. The MCP tool packages are
+# self-contained RID-specific .NET tools, which NuGet lays out without a TFM.
+NON_LIBRARY_ASSET_PREFIXES = {
+    "Opc.Classic.Generators": ("analyzers/dotnet/cs/",),
+    "Opc.Classic.MigrationAnalyzer": ("analyzers/dotnet/cs/",),
+    "Opc.Classic.Mcp": ("tools/any/any/",),
+    **{
+        f"Opc.Classic.Mcp.{rid}": (f"tools/any/{rid}/",)
+        for rid in ("win-x64", "win-arm64", "osx-arm64", "linux-x64", "linux-arm64", "linux-musl-x64")
+    },
+}
+
+
+def required_asset_prefixes(package_id):
+    if package_id in NON_LIBRARY_ASSET_PREFIXES:
+        return NON_LIBRARY_ASSET_PREFIXES[package_id]
+    return tuple(f"lib/{framework}/" for framework in LIBRARY_TARGET_FRAMEWORKS)
+
+
+def verify_assets(path, package_id, entries):
+    def has_asset(prefix):
+        # Self-contained tool payloads are single-file executables, not .dll files.
+        suffix = "" if prefix.startswith("tools/") else ".dll"
+        return any(entry.startswith(prefix) and entry.endswith(suffix) and entry != prefix for entry in entries)
+
+    missing = [prefix for prefix in required_asset_prefixes(package_id) if not has_asset(prefix)]
+    if missing:
+        raise ValueError(f"{path.name}: missing assemblies under {', '.join(missing)}")
+
 
 def package_inventory(directory, version):
     packages = {}
@@ -60,6 +91,7 @@ def package_inventory(directory, version):
                 raise ValueError(f"{path.name}: filename does not match package identity")
             if package_id in packages:
                 raise ValueError(f"Duplicate package ID: {package_id}")
+            verify_assets(path, package_id, archive.namelist())
             packages[package_id] = path
     missing = set(PACKAGE_IDS) - packages.keys()
     if missing:

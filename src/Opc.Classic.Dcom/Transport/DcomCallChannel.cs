@@ -174,9 +174,9 @@ public sealed class DcomCallChannel : ICallChannel, IAsyncDisposable
             // debugging against captured Wireshark traces from Windows OPC clients.
             if (diag)
             {
-                await System.Console.Error.WriteLineAsync($"[wire] iid={interfaceId:D} opnum={opnum} hresult=0x{result.Hresult:X8}").ConfigureAwait(false);
-                await System.Console.Error.WriteLineAsync($"[wire] request  ({requestPayload.Length}b): {System.Convert.ToHexString(requestPayload.Span)}").ConfigureAwait(false);
-                await System.Console.Error.WriteLineAsync($"[wire] response ({result.ResponsePayload.Length}b): {System.Convert.ToHexString(result.ResponsePayload.Span)}").ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync($"[wire] iid={interfaceId:D} opnum={opnum} hresult=0x{result.Hresult:X8}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync($"[wire] request  ({requestPayload.Length}b): {System.Convert.ToHexString(requestPayload.Span)}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync($"[wire] response ({result.ResponsePayload.Length}b): {System.Convert.ToHexString(result.ResponsePayload.Span)}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
             }
             return result;
         }
@@ -225,9 +225,9 @@ public sealed class DcomCallChannel : ICallChannel, IAsyncDisposable
             };
             if (diag)
             {
-                await System.Console.Error.WriteLineAsync($"[wire] iid={interfaceId:D} opnum={opnum} hresult=0x{unchecked((uint)result.Hresult):X8}").ConfigureAwait(false);
-                await System.Console.Error.WriteLineAsync($"[wire] request  ({requestPayload.Length}b): {System.Convert.ToHexString(requestPayload.Span)}").ConfigureAwait(false);
-                await System.Console.Error.WriteLineAsync($"[wire] response ({result.ResponsePayload.Length}b): {System.Convert.ToHexString(result.ResponsePayload.Span)}").ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync($"[wire] iid={interfaceId:D} opnum={opnum} hresult=0x{unchecked((uint)result.Hresult):X8}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync($"[wire] request  ({requestPayload.Length}b): {System.Convert.ToHexString(requestPayload.Span)}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync($"[wire] response ({result.ResponsePayload.Length}b): {System.Convert.ToHexString(result.ResponsePayload.Span)}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
             }
 
             return result;
@@ -272,7 +272,7 @@ public sealed class DcomCallChannel : ICallChannel, IAsyncDisposable
                 {
                     sb.Append(culture, $" | [{i}] iid={initialContexts[i].InterfaceId:D} -> {bindResults[i]}");
                 }
-                await System.Console.Error.WriteLineAsync(sb.ToString()).ConfigureAwait(false);
+                await System.Console.Error.WriteLineAsync(sb.ToString().AsMemory(), CancellationToken.None).ConfigureAwait(false);
             }
             if (_contextIds.TryGetValue(interfaceId, out contextId))
             {

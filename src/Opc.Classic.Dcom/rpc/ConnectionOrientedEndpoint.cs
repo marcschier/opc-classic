@@ -322,5 +322,5 @@ public class ConnectionOrientedEndpoint : IEndpoint
     private bool _bound;
     private int _contextIdCounter;
     private int _contextIdToUse;
-    private readonly Dictionary<string, int> _uuidsVsContextIds = [];
+    private readonly Dictionary<string, int> _uuidsVsContextIds = new(StringComparer.Ordinal);
 }

@@ -1,13 +1,13 @@
 # Repository: opc-classic
 
-Opc.Classic is a cross-platform, **NativeAOT-compatible .NET 10** implementation of OPC Classic. It covers DA, AE, HDA, Batch, Commands, Complex Data, DX, Security, and Discovery, with XML-DA support over HTTP. The runtime uses managed DCOM/MSRPC, source-generated client proxies and server dispatchers, and self-contained NTLMv2/Kerberos/SPNEGO authentication with channel binding support.
+Opc.Classic is a cross-platform, **NativeAOT-compatible .NET 10 and .NET 11** implementation of OPC Classic. It covers DA, AE, HDA, Batch, Commands, Complex Data, DX, Security, and Discovery, with XML-DA support over HTTP. The runtime uses managed DCOM/MSRPC, source-generated client proxies and server dispatchers, and self-contained NTLMv2/Kerberos/SPNEGO authentication with channel binding support.
 
 ## Project layout
 
 ```
 opc-classic/
 ├── src/                          production source; AOT and trim compatible
-│   ├── Directory.Build.props     strict net10, analyzer, package, AOT, and trim setup
+│   ├── Directory.Build.props     strict net10.0;net11.0, analyzer, package, AOT, and trim setup
 │   ├── Directory.Packages.props  central package version management
 │   ├── BannedSymbols.txt         banned APIs for runtime reflection, dynamic code, and Windows COM interop
 │   ├── Opc.Classic.Dcom/         managed MSRPC/DCOM stack, activation, auth, OBJREF/ORPC, and transports
@@ -20,7 +20,7 @@ opc-classic/
 │   └── docker/                   Windows-container managed/native interop test fleet
 ├── .github/workflows/            build, release, and Docker test fleet workflows
 ├── Opc.Classic.slnx              .NET 10 XML solution format
-├── global.json                   pins .NET 10 SDK >= 10.0.405
+├── global.json                   pins .NET 11 SDK >= 11.0.101
 ├── LICENSE                       MIT license
 └── README.md
 ```
@@ -29,7 +29,7 @@ opc-classic/
 
 ## Build / test / run
 
-Requires the **.NET 10 SDK** pinned by `global.json`, which selects native Microsoft.Testing.Platform test commands.
+Requires the **.NET 11 SDK** pinned by `global.json` (plus the .NET 10 runtime for `net10.0` tests), which selects native Microsoft.Testing.Platform test commands.
 
 ```powershell
 dotnet restore Opc.Classic.slnx
@@ -46,7 +46,7 @@ dotnet run --project tests\Opc.Classic.Dcom.Crypto.Tests --no-build
 Publish the NativeAOT canary:
 
 ```powershell
-dotnet publish samples\Opc.Classic.Samples.AotCanary -c Release -p:PublishAot=true -p:TreatWarningsAsErrors=true
+dotnet publish samples\Opc.Classic.Samples.AotCanary -f net10.0 -c Release -p:PublishAot=true -p:TreatWarningsAsErrors=true
 ```
 
 The expected baseline is 0 build warnings and 0 build errors, with all test projects green.

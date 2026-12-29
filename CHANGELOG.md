@@ -7,11 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.4.3-alpha.2] - 2026-12-18
+## [0.5.0-alpha] - 2026-12-29
+
+This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was never tagged or published.
+
+### Added
+
+- The runtime libraries, `Opc.Classic.Mcp.Capture`, the samples, and the benchmarks now target `net11.0` in addition to `net10.0`. NuGet packages ship `lib/net10.0` and `lib/net11.0` assemblies. CI builds, packs, and NativeAOT-publishes the `net11.0` target. The unit tests still run on `net10.0` only.
+- The `Opc.Classic.Generators` and `Opc.Classic.MigrationAnalyzer` Roslyn components remain `netstandard2.0` for compiler-host compatibility. The `Opc.Classic.Mcp` tool remains a `net10.0` self-contained, RID-specific tool because its packages have no TFM-specific layout.
 
 ### Changed
 
-- Updated the .NET SDK from 10.0.403 to 10.0.405 and System.Text.Json and System.IO.Pipelines from 11.0.0 to 11.0.1, retaining the .NET 10 target frameworks and `alpha` release channel.
+- Builds now use the .NET 11 SDK (11.0.101). The .NET 10 runtime is still required to run `net10.0` applications and tests.
+- Updated Microsoft.Extensions packages, System.IO.Hashing, System.Threading.Channels, System.Security.Cryptography.Pkcs, ModelContextProtocol 2.5.0, Serilog, build analyzers, SourceLink, Microsoft.CodeAnalysis.Analyzers, and test dependencies to current compatible releases. Microsoft.CodeAnalysis.CSharp stays at 5.9.0 so the source generator loads in the .NET 10 SDK compiler.
+- Updated the .NET SDK from 10.0.403 to 10.0.405 and System.Text.Json and System.IO.Pipelines from 11.0.0 to 11.0.1 (from the unreleased 0.4.3-alpha.2).
+- Container images still run on the .NET 10 runtime base images. Their build stages use the .NET 11 SDK and publish the `net10.0` target.
+- The release workflow verifies that every package contains its expected `net10.0` and `net11.0`, analyzer, or tool assets, and updates the cosign installer to 4.1.4.
 
 ### Fixed
 
