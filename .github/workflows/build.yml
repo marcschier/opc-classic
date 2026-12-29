@@ -42,6 +42,8 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
+          # Runtime for the net10.0 test/app target; global.json pins the 11 SDK.
+          dotnet-version: 10.0.x
           global-json-file: global.json
 
       - name: Restore
@@ -190,7 +192,7 @@ jobs:
         run: dotnet format whitespace Opc.Classic.slnx --verify-no-changes
 
   aot-canary:
-    name: aot-canary-${{ matrix.os }}
+    name: aot-canary-${{ matrix.os }}-${{ matrix.framework }}
     needs: build
     # On push: ubuntu only. PR/manual: full Ubuntu+Windows matrix. Same
     # dynamic-matrix pattern as the `build` job — matrix context cannot
@@ -199,6 +201,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        framework: [net10.0, net11.0]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -217,7 +220,7 @@ jobs:
         # `<PublishAot>true</PublishAot>` as a local property, which the
         # SDK honours for the publish output but does not propagate to
         # referenced projects.
-        run: dotnet publish samples/Opc.Classic.Samples.AotCanary --configuration Release -p:TreatWarningsAsErrors=true
+        run: dotnet publish samples/Opc.Classic.Samples.AotCanary --framework ${{ matrix.framework }} --configuration Release -p:TreatWarningsAsErrors=true
 
   windows-conformance:
     needs: build
@@ -229,6 +232,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v6
         with:
+          # Runtime for the net10.0 test/app target; global.json pins the 11 SDK.
+          dotnet-version: 10.0.x
           global-json-file: global.json
 
       - name: Build managed solution for Windows tests

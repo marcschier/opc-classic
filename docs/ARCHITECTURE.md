@@ -30,7 +30,7 @@ The portable runtime is pure managed code. Windows-specific features, such as lo
 
 | Area | Current state |
 | --- | --- |
-| Framework | .NET 10, SDK pinned by `global.json` |
+| Framework | .NET 10 and .NET 11 (`net10.0;net11.0`); Roslyn components target `netstandard2.0`; SDK pinned by `global.json` |
 | License | MIT |
 | Public namespace root | `Opc.Classic.*` |
 | OPC areas | DA, AE, HDA, Batch, Commands, Cpx, DX, Security, Discovery, XML-DA |

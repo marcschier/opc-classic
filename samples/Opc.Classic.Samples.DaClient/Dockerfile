@@ -4,7 +4,7 @@ ARG BUILDPLATFORM=linux/amd64
 ARG TARGETPLATFORM=linux/amd64
 ARG TARGETARCH=amd64
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 
@@ -18,6 +18,7 @@ RUN set -eux; \
     esac; \
     dotnet restore "samples/Opc.Classic.Samples.DaClient/Opc.Classic.Samples.DaClient.csproj" -r "$rid"; \
     dotnet publish "samples/Opc.Classic.Samples.DaClient/Opc.Classic.Samples.DaClient.csproj" \
+        -f net10.0 \
         -c Release \
         -r "$rid" \
         --self-contained false \

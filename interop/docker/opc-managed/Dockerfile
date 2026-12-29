@@ -14,7 +14,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-windowsservercore-ltsc2022 AS build
 WORKDIR C:/src
 COPY . .
+# .NET 11 SDK images are not published for ltsc2022, so install the SDK pinned
+# by global.json next to the image's 10.0 SDK. The app still targets net10.0.
+RUN powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile C:/dotnet-install.ps1; & C:/dotnet-install.ps1 -JsonFile C:/src/global.json -InstallDir 'C:\Program Files\dotnet'; Remove-Item C:/dotnet-install.ps1"
 RUN dotnet publish samples/Opc.Classic.Samples.CttServer/Opc.Classic.Samples.CttServer.csproj `
+        -f net10.0 `
         -c Release `
         -r win-x64 `
         --self-contained false `

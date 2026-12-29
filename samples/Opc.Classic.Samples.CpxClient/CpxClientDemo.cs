@@ -26,7 +26,7 @@ public static class CpxClientDemo
         TypeDescription? telemetryType = null;
 
         OpcBrowseResult root = await server.BrowseAsync(null, OpcBrowseElementKind.All, cancellationToken).ConfigureAwait(false);
-        await output.WriteLineAsync($"Root branches: {string.Join(", ", root.Branches)}").ConfigureAwait(false);
+        await output.WriteLineAsync($"Root branches: {string.Join(", ", root.Branches)}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
 
         foreach (string branch in new[] { "Binary", "Xml", "Vendor" })
         {
@@ -41,8 +41,7 @@ public static class CpxClientDemo
                 var typeId = ReadStringProperty(server, itemId, OpcComplexDataProperty.TypeId);
                 var dictionaryValue = ReadStringProperty(server, itemId, OpcComplexDataProperty.Dictionary);
                 var typeDescription = ReadStringProperty(server, itemId, OpcComplexDataProperty.TypeDescription);
-                await output.WriteLineAsync(
-                    $"{itemId}: system={typeSystem}, dictionary={dictionaryId}, type={typeId}, description={typeDescription}")
+                await output.WriteLineAsync($"{itemId}: system={typeSystem}, dictionary={dictionaryId}, type={typeId}, description={typeDescription}".AsMemory(), CancellationToken.None)
                     .ConfigureAwait(false);
                 ValidateTypeDescription(typeSystem, typeId, typeDescription);
 
@@ -66,7 +65,7 @@ public static class CpxClientDemo
                     catch (Exception exception) when (exception is FormatException or InvalidOperationException or KeyNotFoundException)
                     {
                         invalidPayloads.Add(itemId);
-                        await output.WriteLineAsync($"{itemId}: invalid payload ({exception.GetType().Name})").ConfigureAwait(false);
+                        await output.WriteLineAsync($"{itemId}: invalid payload ({exception.GetType().Name})".AsMemory(), CancellationToken.None).ConfigureAwait(false);
                     }
 
                     continue;
@@ -85,14 +84,14 @@ public static class CpxClientDemo
                     catch (Exception exception) when (exception is FormatException or InvalidOperationException or KeyNotFoundException)
                     {
                         invalidPayloads.Add(itemId);
-                        await output.WriteLineAsync($"{itemId}: invalid payload ({exception.GetType().Name})").ConfigureAwait(false);
+                        await output.WriteLineAsync($"{itemId}: invalid payload ({exception.GetType().Name})".AsMemory(), CancellationToken.None).ConfigureAwait(false);
                     }
 
                     continue;
                 }
 
                 unsupportedTypeSystems.Add(typeSystem);
-                await output.WriteLineAsync($"{itemId}: unsupported vendor type system '{typeSystem}'").ConfigureAwait(false);
+                await output.WriteLineAsync($"{itemId}: unsupported vendor type system '{typeSystem}'".AsMemory(), CancellationToken.None).ConfigureAwait(false);
             }
         }
 
@@ -128,14 +127,16 @@ public static class CpxClientDemo
             TypeKind.UInt16);
 
         await output.WriteLineAsync(
-            $"Reference bounds: conversionDepth={OpcCpxReferenceTypeConverter.MaxNestingDepth}, "
+            ($"Reference bounds: conversionDepth={OpcCpxReferenceTypeConverter.MaxNestingDepth}, "
             + $"arrayElements={OpcCpxReferenceTypeConverter.MaxArrayElements}, "
             + $"filterLength={OpcCpxReferenceDataFilter.MaxExpressionLength}, "
-            + $"filterComparisons={OpcCpxReferenceDataFilter.MaxComparisons}")
+            + $"filterComparisons={OpcCpxReferenceDataFilter.MaxComparisons}").AsMemory(),
+            CancellationToken.None)
             .ConfigureAwait(false);
         await output.WriteLineAsync(
-            $"Results: filter=0x{filterResult.Error:X8}, conversion=0x{conversion.Error:X8}, "
-            + $"vendorFilter=0x{unsupportedFilter.Error:X8}, bitConversion=0x{unsupportedConversion.Error:X8}")
+            ($"Results: filter=0x{filterResult.Error:X8}, conversion=0x{conversion.Error:X8}, "
+            + $"vendorFilter=0x{unsupportedFilter.Error:X8}, bitConversion=0x{unsupportedConversion.Error:X8}").AsMemory(),
+            CancellationToken.None)
             .ConfigureAwait(false);
 
         return new CpxClientReport(

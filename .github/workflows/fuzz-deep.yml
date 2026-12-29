@@ -28,6 +28,8 @@ jobs:
       - name: Setup .NET from global.json
         uses: actions/setup-dotnet@v6
         with:
+          # Runtime for the net10.0 test/app target; global.json pins the 11 SDK.
+          dotnet-version: 10.0.x
           global-json-file: global.json
 
       - name: Restore

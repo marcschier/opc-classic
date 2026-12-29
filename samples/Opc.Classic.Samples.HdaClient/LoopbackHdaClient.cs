@@ -205,7 +205,7 @@ internal sealed class LoopbackHdaClient : IAsyncDisposable
 
     private static HdaBrowseElement CreateLeaf(string itemId) => new()
     {
-        Name = itemId[(itemId.LastIndexOf('.') + 1)..],
+        Name = itemId[(itemId.AsSpan().LastIndexOf('.') + 1)..],
         ItemId = itemId,
         BrowseType = HdaBrowseType.Leaf,
     };
