@@ -103,8 +103,9 @@ public sealed class TcpServerEndpoint : IAsyncEndpoint
         {
             _client = client;
             _stream = client.GetStream();
-            Input = PipeReader.Create(_stream);
-            Output = PipeWriter.Create(_stream);
+            // The transport owns the stream; the pipes must not dispose it when completed.
+            Input = PipeReader.Create(_stream, new StreamPipeReaderOptions(leaveOpen: true));
+            Output = PipeWriter.Create(_stream, new StreamPipeWriterOptions(leaveOpen: true));
             RemoteEndpoint = client.Client.RemoteEndPoint ?? new IPEndPoint(IPAddress.None, 0);
         }
 
@@ -123,8 +124,10 @@ public sealed class TcpServerEndpoint : IAsyncEndpoint
             }
 
             _disposed = true;
-            await Input.CompleteAsync().ConfigureAwait(false);
+            // Complete the writer first: completing it writes any buffered bytes,
+            // which requires the stream to still be open.
             await Output.CompleteAsync().ConfigureAwait(false);
+            await Input.CompleteAsync().ConfigureAwait(false);
             await _stream.DisposeAsync().ConfigureAwait(false);
             _client.Dispose();
         }
