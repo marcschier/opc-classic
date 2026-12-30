@@ -74,7 +74,7 @@ jobs:
             New-Item -ItemType Directory -Path $projectResults -Force | Out-Null
 
             Write-Host "Testing $name"
-            dotnet test --project $project.FullName --configuration ${{ matrix.configuration }} --no-build --coverlet --results-directory $projectResults --report-trx --report-trx-filename "$name.trx"
+            dotnet test --project $project.FullName --configuration ${{ matrix.configuration }} --no-build --max-parallel-test-modules 1 --coverlet --results-directory $projectResults --report-trx --report-trx-filename "$name.trx"
             if ($LASTEXITCODE -ne 0) {
               $failed = $true
             }
@@ -319,7 +319,7 @@ jobs:
           foreach ($project in $projects) {
             $name = [IO.Path]::GetFileNameWithoutExtension($project.Name)
             Write-Host "== Testing $name =="
-            dotnet test --project $project.FullName --no-build -c Release --treenode-filter "/*/*/*/*[Category!=NativeConformance]" --report-trx --report-trx-filename "$name.trx"
+            dotnet test --project $project.FullName --no-build -c Release --max-parallel-test-modules 1 --treenode-filter "/*/*/*/*[Category!=NativeConformance]" --report-trx --report-trx-filename "$name.trx"
             if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 8) { $failed = $true }
           }
           if ($failed) { exit 1 }

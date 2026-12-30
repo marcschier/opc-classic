@@ -64,6 +64,7 @@ jobs:
             dotnet test --project "$project/${name}.csproj" \
               --configuration Release \
               --no-build \
+              --max-parallel-test-modules 1 \
               --report-trx --report-trx-filename "fuzz-${name}.trx" \
               --treenode-filter "/*/*/*/*[Category=Fuzz]"
           done
