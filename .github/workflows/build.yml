@@ -294,12 +294,25 @@ jobs:
 
       - name: Register native COM sample servers
         shell: pwsh
+        timeout-minutes: 5
         run: |
-          $regCmd = "$env:GITHUB_WORKSPACE\interop\samples\regserver.cmd"
-          if (Test-Path $regCmd) {
-            & cmd /c $regCmd
-          } else {
-            Write-Warning "interop/samples/regserver.cmd not found - skipping registration"
+          # The servers' command-line parser looks for the first '-' or '/' anywhere in the command line,
+          # so a full path containing '-' (D:\a\opc-classic\...) hides /RegServer and the server keeps
+          # running instead. Start-Process and '&' both expand the path, so use ProcessStartInfo, which
+          # passes the relative command line unchanged; CreateProcess resolves it against the process cwd.
+          $serverBin = "$env:GITHUB_WORKSPACE\interop\samples\BuildOutput\bin\servers\Win32\Release"
+          [Environment]::CurrentDirectory = $serverBin
+          foreach ($server in 'OpcDaServer', 'OpcAeServer', 'OpcHdaServer') {
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new(".\$server.exe", '/RegServer')
+            $startInfo.WorkingDirectory = $serverBin
+            $startInfo.UseShellExecute = $false
+            $process = [System.Diagnostics.Process]::Start($startInfo)
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) {
+              Write-Error "$server /RegServer failed with exit code $($process.ExitCode)"
+              exit 1
+            }
+            Write-Host "$server registered"
           }
         if: success()
 
