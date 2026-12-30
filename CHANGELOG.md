@@ -31,14 +31,19 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
 
 ### Known issues
 
-- Native out-of-process DCOM conformance is not verified for this release. No self-hosted `opc-classic-dcom` runner is registered for the Docker test fleet, and `OpcCoreComponents.exe` is not in the repository, so the native conformance tests skip themselves.
+- Native out-of-process DCOM conformance is not verified for this release.
+  - No self-hosted `opc-classic-dcom` runner is registered for the Docker test fleet.
+  - `OpcCoreComponents.exe` is not in the repository, so CI does not install the OPC Foundation Core Components.
+  - The `windows-conformance` CI job proves three things: the native DA, AE and HDA sample servers build; DA and HDA register with exit code 0; and AE registration is verified through its CLSID `LocalServer32` key (see the AE type-library issue below).
+  - The `NativeConformance` tests for DA, AE and HDA (12 per target framework) are scaffolding. They check interface metadata and the registration probe, but make no calls to the native servers. DA's `ConnectAsync` hook is never set, and the AE and HDA tests have no call path. Wiring real native COM calls into these tests is follow-up work.
 - The DX engine has a known race between the Starting and Running states, and it makes `SimDxReferenceIntegrationTests` fail intermittently on `net10.0`. Failures seen in CI, each of which passed on a single rerun:
   - `Enabled_disabled_and_update_rate_round_trip_through_runtime_snapshot` failed with "Expected to be equal to Running" in run 52545555239, attempt 1 (Windows Release, job 162574214200), and in run 52713340294, attempt 1 (Ubuntu Debug).
   - `Blocked_read_is_cancelled_on_shutdown_and_reset_clears_configuration` failed with `TimeoutException` "Timed out waiting for DX connection 'ReactorTemperatureToBucket'" in run 52713347097, attempt 1 (Windows Release).
 
   It is not fixed in this release.
 - The vendored OPC AE sample server (`interop/samples/SampleServer/Ae/OpcAeServer.cpp:255-258`) calls ATL `RegisterServer(TRUE)` but embeds no type library, so `OpcAeServer.exe /RegServer` exits with `0x80029C4A` (`TYPE_E_CANTLOADLIBRARY`). The `windows-conformance` job logs that exit code as a warning. It then checks that the server's CLSID `LocalServer32` key points at the built `OpcAeServer.exe`, and fails if it doesn't. The vendored source is unchanged.
-- Stopping a DA server host can throw `ObjectDisposedException` after a client cancels an in-flight call. `OpcServerListener.StopAsync` calls `TcpServerTransport.DisposeAsync` (`src/Opc.Classic.Dcom/Transport/TcpServerEndpoint.cs:127`), which completes the pipe writer on a `NetworkStream` that is already disposed and lets the exception escape. The `Da_loopback_client_side_cancellation_of_in_flight_call_does_not_hang_host_stop` test passes inside its test class and the full suite, but it fails 10 out of 10 runs on both `net10.0` and `net11.0` when it runs alone. It is not fixed in this release.
+- Stopping a DA server host can throw `ObjectDisposedException` after a client cancels an in-flight call. `OpcServerListener.StopAsync` calls `TcpServerTransport.DisposeAsync` (`src/Opc.Classic.Dcom/Transport/TcpServerEndpoint.cs:127`), which completes the pipe writer on a `NetworkStream` that is already disposed and lets the exception escape. The `Da_loopback_client_side_cancellation_of_in_flight_call_does_not_hang_host_stop` test fails 10 out of 10 runs on both `net10.0` and `net11.0` when it runs alone. It also fails intermittently in full-suite CI runs: job 163332195665 (Ubuntu Debug, `net11.0`) failed it with `ObjectDisposedException`. It is not fixed in this release.
+- The Complex Data fuzz test `OpcBinaryDictionaryParser_Parse_TypeRefCycle_BoundedOrRejected` can exceed its 1000 ms time limit. In job 163332196096 (Windows Debug build, `net10.0`, GitHub-hosted runner) it took 1878 ms and failed with `FuzzHarnessFailureException`. The cause is unconfirmed: it could be the speed of a Debug build on a hosted runner or a parser performance issue. It is not fixed in this release.
 
 ## [0.4.3-alpha.1] - 2026-11-16
 
