@@ -32,7 +32,11 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
 ### Known issues
 
 - Native out-of-process DCOM conformance is not verified for this release. No self-hosted `opc-classic-dcom` runner is registered for the Docker test fleet, and `OpcCoreComponents.exe` is not in the repository, so the native conformance tests skip themselves.
-- The DX engine has a known race between the Starting and Running states. It caused one test failure on a Windows Release CI run, which passed on rerun. It is not fixed in this release.
+- The DX engine has a known race between the Starting and Running states, and it makes `SimDxReferenceIntegrationTests` fail intermittently on `net10.0`. Failures seen in CI, each of which passed on a single rerun:
+  - `Enabled_disabled_and_update_rate_round_trip_through_runtime_snapshot` failed with "Expected to be equal to Running" in run 52545555239, attempt 1 (Windows Release, job 162574214200), and in run 52713340294, attempt 1 (Ubuntu Debug).
+  - `Blocked_read_is_cancelled_on_shutdown_and_reset_clears_configuration` failed with `TimeoutException` "Timed out waiting for DX connection 'ReactorTemperatureToBucket'" in run 52713347097, attempt 1 (Windows Release).
+
+  It is not fixed in this release.
 - Stopping a DA server host can throw `ObjectDisposedException` after a client cancels an in-flight call. `OpcServerListener.StopAsync` calls `TcpServerTransport.DisposeAsync` (`src/Opc.Classic.Dcom/Transport/TcpServerEndpoint.cs:127`), which completes the pipe writer on a `NetworkStream` that is already disposed and lets the exception escape. The `Da_loopback_client_side_cancellation_of_in_flight_call_does_not_hang_host_stop` test passes inside its test class and the full suite, but it fails 10 out of 10 runs on both `net10.0` and `net11.0` when it runs alone. It is not fixed in this release.
 
 ## [0.4.3-alpha.1] - 2026-11-16

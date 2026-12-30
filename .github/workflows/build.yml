@@ -261,8 +261,9 @@ jobs:
           $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
           if (-not $msbuild) { Write-Error "MSBuild missing"; exit 1 }
 
-          # The vendored vcxproj files look for the OPC headers in a repo-root inc\; they live in interop\inc.
-          $env:CL = "/I$env:GITHUB_WORKSPACE\interop\inc"
+          # The vendored vcxproj files look for the OPC headers and IDL in a repo-root inc\; they live in
+          # interop\inc. This props file adds that directory for both cl.exe and MIDL.
+          $includeProps = "$env:GITHUB_WORKSPACE\.github\native\opc-includes.props"
 
           $solutionDir = "$env:GITHUB_WORKSPACE\interop\samples\"
           $projects = @(
@@ -282,6 +283,7 @@ jobs:
               /p:Platform=Win32 `
               /p:SolutionDir=$solutionDir `
               /p:PlatformToolset=v143 `
+              /p:ForceImportBeforeCppTargets=$includeProps `
               /p:WindowsTargetPlatformVersion=10.0 `
               /m
             if ($LASTEXITCODE -ne 0) {
