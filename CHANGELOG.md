@@ -27,7 +27,7 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
 ### Fixed
 
 - The standalone `System.Text.Json` 11.0.1 package includes the fixes for [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Deployments that use `System.Text.Json` from the .NET 10 shared framework must update the deployed runtime to 10.0.16 or later.
-- The `windows-conformance` CI job now fails when Visual Studio, MSBuild, a native sample project, or the native sample build is missing or fails. It no longer reports success after those errors. The native sample build now finds the OPC headers in `interop\inc`.
+- The `windows-conformance` CI job now fails when Visual Studio, MSBuild, a native sample project, or the native sample build is missing or fails. It no longer reports success after those errors. The native sample build now finds the OPC headers and IDL in `interop\inc`. The job registers the DA, AE and HDA sample servers and fails if registration fails, with a 5-minute limit on that step.
 
 ### Known issues
 
@@ -37,6 +37,7 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
   - `Blocked_read_is_cancelled_on_shutdown_and_reset_clears_configuration` failed with `TimeoutException` "Timed out waiting for DX connection 'ReactorTemperatureToBucket'" in run 52713347097, attempt 1 (Windows Release).
 
   It is not fixed in this release.
+- The vendored OPC AE sample server (`interop/samples/SampleServer/Ae/OpcAeServer.cpp:255-258`) calls ATL `RegisterServer(TRUE)` but embeds no type library, so `OpcAeServer.exe /RegServer` exits with `0x80029C4A` (`TYPE_E_CANTLOADLIBRARY`). The `windows-conformance` job logs that exit code as a warning. It then checks that the server's CLSID `LocalServer32` key points at the built `OpcAeServer.exe`, and fails if it doesn't. The vendored source is unchanged.
 - Stopping a DA server host can throw `ObjectDisposedException` after a client cancels an in-flight call. `OpcServerListener.StopAsync` calls `TcpServerTransport.DisposeAsync` (`src/Opc.Classic.Dcom/Transport/TcpServerEndpoint.cs:127`), which completes the pipe writer on a `NetworkStream` that is already disposed and lets the exception escape. The `Da_loopback_client_side_cancellation_of_in_flight_call_does_not_hang_host_stop` test passes inside its test class and the full suite, but it fails 10 out of 10 runs on both `net10.0` and `net11.0` when it runs alone. It is not fixed in this release.
 
 ## [0.4.3-alpha.1] - 2026-11-16

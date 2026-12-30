@@ -309,8 +309,32 @@ jobs:
             $process = [System.Diagnostics.Process]::Start($startInfo)
             $process.WaitForExit()
             if ($process.ExitCode -ne 0) {
-              Write-Error "$server /RegServer failed with exit code $($process.ExitCode)"
-              exit 1
+              if ($server -ne 'OpcAeServer') {
+                Write-Error "$server /RegServer failed with exit code $($process.ExitCode)"
+                exit 1
+              }
+
+              # OpcAeServer calls ATL RegisterServer(TRUE) but embeds no type library, so ATL returns
+              # TYPE_E_CANTLOADLIBRARY after writing the class registration. Verify the CLSID instead.
+              $hresult = '0x{0:X8}' -f ($process.ExitCode -band 0xFFFFFFFFL)
+              Write-Warning "OpcAeServer /RegServer exited with HRESULT $hresult; verifying the CLSID registration instead"
+              $clsid = '{65168852-5783-11D1-84A0-00608CB8A7E9}'
+              $expected = [System.IO.Path]::GetFullPath("$serverBin\OpcAeServer.exe")
+              $registered = $false
+              foreach ($view in [Microsoft.Win32.RegistryView]::Registry32, [Microsoft.Win32.RegistryView]::Registry64) {
+                $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::ClassesRoot, $view)
+                $key = $root.OpenSubKey("CLSID\$clsid\LocalServer32")
+                $value = if ($key) { [string]$key.GetValue('') } else { $null }
+                Write-Host "HKCR ($view) CLSID\$clsid\LocalServer32 = '$value'"
+                $path = if ($value -match '^\s*"([^"]+)"|^\s*(\S+)') { "$($Matches[1])$($Matches[2])" } else { $null }
+                if ($path -and [string]::Equals([System.IO.Path]::GetFullPath($path), $expected, [StringComparison]::OrdinalIgnoreCase)) {
+                  $registered = $true
+                }
+              }
+              if (-not $registered) {
+                Write-Error "OpcAeServer CLSID $clsid LocalServer32 does not point at $expected"
+                exit 1
+              }
             }
             Write-Host "$server registered"
           }
