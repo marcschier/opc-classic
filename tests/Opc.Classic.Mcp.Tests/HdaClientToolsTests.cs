@@ -337,7 +337,7 @@ internal sealed class SyntheticHdaServer : IOpcHdaServer, IHdaServer, IOPCHDA_Sy
         {
             foreach (string itemId in _values.Keys.Order(StringComparer.OrdinalIgnoreCase))
             {
-                yield return new HdaBrowseElement { Name = itemId[(itemId.LastIndexOf('.') + 1)..], ItemId = itemId, BrowseType = HdaBrowseType.Leaf };
+                yield return new HdaBrowseElement { Name = itemId[(itemId.AsSpan().LastIndexOf('.') + 1)..], ItemId = itemId, BrowseType = HdaBrowseType.Leaf };
             }
         }
     }

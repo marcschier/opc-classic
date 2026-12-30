@@ -1,0 +1,20 @@
+<!-- Copyright (c) 2026 Opc.Classic Contributors. Licensed under the MIT License. -->
+<!--
+  CI-only include path for the vendored native COM samples. Their vcxproj files look for the
+  OPC headers and IDL in a repo-root inc\, but these live in interop\inc. Imported through
+  /p:ForceImportBeforeCppTargets so both cl.exe and MIDL see the directory without editing
+  the vendored projects.
+-->
+<Project>
+  <PropertyGroup>
+    <OpcInteropInc>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\interop\inc'))</OpcInteropInc>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(OpcInteropInc);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Midl>
+      <AdditionalIncludeDirectories>$(OpcInteropInc);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </Midl>
+  </ItemDefinitionGroup>
+</Project>

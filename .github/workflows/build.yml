@@ -74,7 +74,7 @@ jobs:
             New-Item -ItemType Directory -Path $projectResults -Force | Out-Null
 
             Write-Host "Testing $name"
-            dotnet test --project $project.FullName --configuration ${{ matrix.configuration }} --no-build --coverlet --results-directory $projectResults --report-trx --report-trx-filename "$name.trx"
+            dotnet test --project $project.FullName --configuration ${{ matrix.configuration }} --no-build --max-parallel-test-modules 1 --coverlet --results-directory $projectResults --report-trx --report-trx-filename "$name.trx"
             if ($LASTEXITCODE -ne 0) {
               $failed = $true
             }
@@ -257,9 +257,13 @@ jobs:
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          if (-not (Test-Path $vswhere)) { Write-Warning "vswhere missing"; exit 0 }
+          if (-not (Test-Path $vswhere)) { Write-Error "vswhere missing"; exit 1 }
           $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
-          if (-not $msbuild) { Write-Warning "MSBuild missing"; exit 0 }
+          if (-not $msbuild) { Write-Error "MSBuild missing"; exit 1 }
+
+          # The vendored vcxproj files look for the OPC headers and IDL in a repo-root inc\; they live in
+          # interop\inc. This props file adds that directory for both cl.exe and MIDL.
+          $includeProps = "$env:GITHUB_WORKSPACE\.github\native\opc-includes.props"
 
           $solutionDir = "$env:GITHUB_WORKSPACE\interop\samples\"
           $projects = @(
@@ -270,8 +274,8 @@ jobs:
 
           foreach ($project in $projects) {
             if (-not (Test-Path $project)) {
-              Write-Warning "Native project not found: $project"
-              continue
+              Write-Error "Native project not found: $project"
+              exit 1
             }
 
             & $msbuild $project `
@@ -279,22 +283,60 @@ jobs:
               /p:Platform=Win32 `
               /p:SolutionDir=$solutionDir `
               /p:PlatformToolset=v143 `
+              /p:ForceImportBeforeCppTargets=$includeProps `
               /p:WindowsTargetPlatformVersion=10.0 `
               /m
             if ($LASTEXITCODE -ne 0) {
-              Write-Warning "Native project build failed: $project"
-              exit 0
+              Write-Error "Native project build failed: $project"
+              exit 1
             }
           }
 
       - name: Register native COM sample servers
         shell: pwsh
+        timeout-minutes: 5
         run: |
-          $regCmd = "$env:GITHUB_WORKSPACE\interop\samples\regserver.cmd"
-          if (Test-Path $regCmd) {
-            & cmd /c $regCmd
-          } else {
-            Write-Warning "interop/samples/regserver.cmd not found - skipping registration"
+          # The servers' command-line parser looks for the first '-' or '/' anywhere in the command line,
+          # so a full path containing '-' (D:\a\opc-classic\...) hides /RegServer and the server keeps
+          # running instead. Start-Process and '&' both expand the path, so use ProcessStartInfo, which
+          # passes the relative command line unchanged; CreateProcess resolves it against the process cwd.
+          $serverBin = "$env:GITHUB_WORKSPACE\interop\samples\BuildOutput\bin\servers\Win32\Release"
+          [Environment]::CurrentDirectory = $serverBin
+          foreach ($server in 'OpcDaServer', 'OpcAeServer', 'OpcHdaServer') {
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new(".\$server.exe", '/RegServer')
+            $startInfo.WorkingDirectory = $serverBin
+            $startInfo.UseShellExecute = $false
+            $process = [System.Diagnostics.Process]::Start($startInfo)
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) {
+              if ($server -ne 'OpcAeServer') {
+                Write-Error "$server /RegServer failed with exit code $($process.ExitCode)"
+                exit 1
+              }
+
+              # OpcAeServer calls ATL RegisterServer(TRUE) but embeds no type library, so ATL returns
+              # TYPE_E_CANTLOADLIBRARY after writing the class registration. Verify the CLSID instead.
+              $hresult = '0x{0:X8}' -f ($process.ExitCode -band 0xFFFFFFFFL)
+              Write-Warning "OpcAeServer /RegServer exited with HRESULT $hresult; verifying the CLSID registration instead"
+              $clsid = '{65168852-5783-11D1-84A0-00608CB8A7E9}'
+              $expected = [System.IO.Path]::GetFullPath("$serverBin\OpcAeServer.exe")
+              $registered = $false
+              foreach ($view in [Microsoft.Win32.RegistryView]::Registry32, [Microsoft.Win32.RegistryView]::Registry64) {
+                $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::ClassesRoot, $view)
+                $key = $root.OpenSubKey("CLSID\$clsid\LocalServer32")
+                $value = if ($key) { [string]$key.GetValue('') } else { $null }
+                Write-Host "HKCR ($view) CLSID\$clsid\LocalServer32 = '$value'"
+                $path = if ($value -match '^\s*"([^"]+)"|^\s*(\S+)') { "$($Matches[1])$($Matches[2])" } else { $null }
+                if ($path -and [string]::Equals([System.IO.Path]::GetFullPath($path), $expected, [StringComparison]::OrdinalIgnoreCase)) {
+                  $registered = $true
+                }
+              }
+              if (-not $registered) {
+                Write-Error "OpcAeServer CLSID $clsid LocalServer32 does not point at $expected"
+                exit 1
+              }
+            }
+            Write-Host "$server registered"
           }
         if: success()
 
@@ -316,7 +358,7 @@ jobs:
           foreach ($project in $projects) {
             $name = [IO.Path]::GetFileNameWithoutExtension($project.Name)
             Write-Host "== Testing $name =="
-            dotnet test --project $project.FullName --no-build -c Release --treenode-filter "/*/*/*/*[Category!=NativeConformance]" --report-trx --report-trx-filename "$name.trx"
+            dotnet test --project $project.FullName --no-build -c Release --max-parallel-test-modules 1 --treenode-filter "/*/*/*/*[Category!=NativeConformance]" --report-trx --report-trx-filename "$name.trx"
             if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 8) { $failed = $true }
           }
           if ($failed) { exit 1 }

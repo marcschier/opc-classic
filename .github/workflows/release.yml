@@ -116,7 +116,7 @@ jobs:
             Sort-Object FullName
           foreach ($project in $projects) {
             Write-Host "== Testing $([IO.Path]::GetFileNameWithoutExtension($project.Name)) =="
-            dotnet test --project $project.FullName --no-build -c Release --treenode-filter "/*/*/*/*[(Category!=NativeConformance)&(Category!=MatrikonConformance)&(Category!=CompatMatrix)]"
+            dotnet test --project $project.FullName --no-build -c Release --max-parallel-test-modules 1 --treenode-filter "/*/*/*/*[(Category!=NativeConformance)&(Category!=MatrikonConformance)&(Category!=CompatMatrix)]"
             if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 8) { $failed = $true }
           }
           if ($failed) { exit 1 }
