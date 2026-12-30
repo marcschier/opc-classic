@@ -31,7 +31,11 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
 
 ### Known issues
 
-- Native out-of-process DCOM conformance is not verified for this release. No self-hosted `opc-classic-dcom` runner is registered for the Docker test fleet, and `OpcCoreComponents.exe` is not in the repository, so the native conformance tests skip themselves.
+- Native out-of-process DCOM conformance is not verified for this release.
+  - No self-hosted `opc-classic-dcom` runner is registered for the Docker test fleet.
+  - `OpcCoreComponents.exe` is not in the repository, so CI does not install the OPC Foundation Core Components.
+  - The `windows-conformance` CI job proves three things: the native DA, AE and HDA sample servers build; DA and HDA register with exit code 0; and AE registration is verified through its CLSID `LocalServer32` key (see the AE type-library issue below).
+  - The `NativeConformance` tests for DA, AE and HDA (12 per target framework) are scaffolding. They check interface metadata and the registration probe, but make no calls to the native servers. DA's `ConnectAsync` hook is never set, and the AE and HDA tests have no call path. Wiring real native COM calls into these tests is follow-up work.
 - The DX engine has a known race between the Starting and Running states, and it makes `SimDxReferenceIntegrationTests` fail intermittently on `net10.0`. Failures seen in CI, each of which passed on a single rerun:
   - `Enabled_disabled_and_update_rate_round_trip_through_runtime_snapshot` failed with "Expected to be equal to Running" in run 52545555239, attempt 1 (Windows Release, job 162574214200), and in run 52713340294, attempt 1 (Ubuntu Debug).
   - `Blocked_read_is_cancelled_on_shutdown_and_reset_clears_configuration` failed with `TimeoutException` "Timed out waiting for DX connection 'ReactorTemperatureToBucket'" in run 52713347097, attempt 1 (Windows Release).
