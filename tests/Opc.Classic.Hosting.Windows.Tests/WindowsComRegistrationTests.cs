@@ -348,7 +348,7 @@ public sealed class WindowsComRegistrationTests
 
     private static string VersionIndependent(string progId)
     {
-        int dot = progId.LastIndexOf('.');
+        int dot = progId.AsSpan().LastIndexOf('.');
         return dot > 0 ? progId[..dot] : progId;
     }
 

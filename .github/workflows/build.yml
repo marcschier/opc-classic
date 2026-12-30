@@ -257,9 +257,12 @@ jobs:
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          if (-not (Test-Path $vswhere)) { Write-Warning "vswhere missing"; exit 0 }
+          if (-not (Test-Path $vswhere)) { Write-Error "vswhere missing"; exit 1 }
           $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
-          if (-not $msbuild) { Write-Warning "MSBuild missing"; exit 0 }
+          if (-not $msbuild) { Write-Error "MSBuild missing"; exit 1 }
+
+          # The vendored vcxproj files look for the OPC headers in a repo-root inc\; they live in interop\inc.
+          $env:CL = "/I$env:GITHUB_WORKSPACE\interop\inc"
 
           $solutionDir = "$env:GITHUB_WORKSPACE\interop\samples\"
           $projects = @(
@@ -270,8 +273,8 @@ jobs:
 
           foreach ($project in $projects) {
             if (-not (Test-Path $project)) {
-              Write-Warning "Native project not found: $project"
-              continue
+              Write-Error "Native project not found: $project"
+              exit 1
             }
 
             & $msbuild $project `
@@ -282,8 +285,8 @@ jobs:
               /p:WindowsTargetPlatformVersion=10.0 `
               /m
             if ($LASTEXITCODE -ne 0) {
-              Write-Warning "Native project build failed: $project"
-              exit 0
+              Write-Error "Native project build failed: $project"
+              exit 1
             }
           }
 

@@ -7,13 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0-alpha] - 2026-12-29
+## [0.5.0-alpha] - 2026-12-30
 
 This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was never tagged or published.
 
 ### Added
 
-- The runtime libraries, `Opc.Classic.Mcp.Capture`, the samples, and the benchmarks now target `net11.0` in addition to `net10.0`. NuGet packages ship `lib/net10.0` and `lib/net11.0` assemblies. CI builds, packs, and NativeAOT-publishes the `net11.0` target. The unit tests still run on `net10.0` only.
+- The runtime libraries, `Opc.Classic.Mcp.Capture`, the samples, and the benchmarks now target `net11.0` in addition to `net10.0`. NuGet packages ship `lib/net10.0` and `lib/net11.0` assemblies. CI builds, packs, and NativeAOT-publishes the `net11.0` target. The test projects target both `net10.0` and `net11.0`, so the unit tests run on both runtimes.
 - The `Opc.Classic.Generators` and `Opc.Classic.MigrationAnalyzer` Roslyn components remain `netstandard2.0` for compiler-host compatibility. The `Opc.Classic.Mcp` tool remains a `net10.0` self-contained, RID-specific tool because its packages have no TFM-specific layout.
 
 ### Changed
@@ -27,6 +27,12 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
 ### Fixed
 
 - The standalone `System.Text.Json` 11.0.1 package includes the fixes for [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Deployments that use `System.Text.Json` from the .NET 10 shared framework must update the deployed runtime to 10.0.16 or later.
+- The `windows-conformance` CI job now fails when Visual Studio, MSBuild, a native sample project, or the native sample build is missing or fails. It no longer reports success after those errors. The native sample build now finds the OPC headers in `interop\inc`.
+
+### Known issues
+
+- Native out-of-process DCOM conformance is not verified for this release. No self-hosted `opc-classic-dcom` runner is registered for the Docker test fleet, and `OpcCoreComponents.exe` is not in the repository, so the native conformance tests skip themselves.
+- The DX engine has a known race between the Starting and Running states. It caused one test failure on a Windows Release CI run, which passed on rerun. It is not fixed in this release.
 
 ## [0.4.3-alpha.1] - 2026-11-16
 

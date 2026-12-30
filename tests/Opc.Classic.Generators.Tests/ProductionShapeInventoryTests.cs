@@ -725,7 +725,7 @@ public sealed partial class ProductionShapeInventoryTests
         Match match = SpecMethodRegex().Match(method.GetLeadingTrivia().ToFullString());
         string member = match.Success
             ? match.Groups["method"].Value
-            : interfaceName[(interfaceName.LastIndexOf('.') + 1)..] + "::" +
+            : interfaceName[(interfaceName.AsSpan().LastIndexOf('.') + 1)..] + "::" +
               (method.Identifier.ValueText.EndsWith("Async", StringComparison.Ordinal)
                   ? method.Identifier.ValueText[..^"Async".Length]
                   : method.Identifier.ValueText);

@@ -2203,7 +2203,7 @@ internal sealed class HdaEndToEndPipeline
             _registrations.TryGetValue(serverHandle, out HandleRegistration registration) ? registration.ItemId : string.Empty;
 
         private static HdaBrowseWireElement CreateLeaf(string itemId) => new(
-            itemId[(itemId.LastIndexOf('.') + 1)..],
+            itemId[(itemId.AsSpan().LastIndexOf('.') + 1)..],
             itemId,
             HdaBrowseType.Leaf);
 

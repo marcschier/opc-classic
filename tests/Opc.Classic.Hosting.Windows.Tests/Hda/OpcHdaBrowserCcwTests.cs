@@ -427,7 +427,7 @@ public sealed class OpcHdaBrowserCcwTests
 
         private static string MoveUp(string position)
         {
-            int lastDot = position.LastIndexOf('.');
+            int lastDot = position.AsSpan().LastIndexOf('.');
             return lastDot < 0 ? string.Empty : position[..lastDot];
         }
     }
