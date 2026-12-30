@@ -28,6 +28,7 @@ This release folds in the unreleased 0.4.3-alpha.2 changes; 0.4.3-alpha.2 was ne
 
 - The standalone `System.Text.Json` 11.0.1 package includes the fixes for [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Deployments that use `System.Text.Json` from the .NET 10 shared framework must update the deployed runtime to 10.0.16 or later.
 - The `windows-conformance` CI job now fails when Visual Studio, MSBuild, a native sample project, or the native sample build is missing or fails. It no longer reports success after those errors. The native sample build now finds the OPC headers and IDL in `interop\inc`. The job registers the DA, AE and HDA sample servers and fails if registration fails, with a 5-minute limit on that step.
+- An OPC AE client's `IConnectionPoint::Unadvise` no longer fails with RPC fault `0x1C000009` (`UNSPECIFIED_REJECTION`) when the server is delivering an event to that client's sink at the same moment. Unadvise disposes the outbound callback channel. `TcpClientTransport` created its pipe reader and writer without `leaveOpen`, so completing the reader disposed the `NetworkStream`, and completing the writer afterwards wrote the event's unflushed bytes into the disposed stream. The resulting `ObjectDisposedException` turned the Unadvise call into a fault. The transport now owns the stream, completes the writer before the reader, and then disposes the stream. Seen in CI in job 163449173238 (`ManagedDcomFullStackE2ETests`).
 
 ### Known issues
 
