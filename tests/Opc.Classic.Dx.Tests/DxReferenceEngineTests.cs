@@ -900,10 +900,10 @@ public sealed class DxReferenceEngineTests
             IReadOnlyList<DxWriteRequest> requests,
             CancellationToken cancellationToken = default)
         {
+            Writes.Enqueue(requests[0]);
             Interlocked.Increment(ref _writeCount);
             var active = Interlocked.Increment(ref _activeWrites);
             UpdateMaximum(ref _maximumActiveWrites, active);
-            Writes.Enqueue(requests[0]);
             try
             {
                 if (WriteGate is not null)
