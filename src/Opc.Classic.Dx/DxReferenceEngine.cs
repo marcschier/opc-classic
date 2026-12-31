@@ -802,7 +802,7 @@ public sealed class DxReferenceEngine : IAsyncDisposable
                         continue;
                     }
 
-                    _status.SetState(DxTransferState.Starting);
+                    _status.BeginCycle();
                     var startingTimestamp = _scheduler.Clock.GetTimestamp();
                     try
                     {
@@ -851,6 +851,7 @@ public sealed class DxReferenceEngine : IAsyncDisposable
             }
             finally
             {
+                _status.Publish();
                 Emit(
                     DxDiagnosticSeverity.Information,
                     DxTransferOperation.Lifecycle,
@@ -1139,6 +1140,7 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             if (delay == TimeSpan.Zero)
             {
+                _status.Publish();
                 await Task.Yield();
                 return true;
             }
@@ -1146,6 +1148,9 @@ public sealed class DxReferenceEngine : IAsyncDisposable
             using var delayCancellation =
                 CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var delayTask = _scheduler.DelayAsync(delay, delayCancellation.Token).AsTask();
+            // Publish only after the wait is scheduled, so a caller that observes this
+            // cycle's outcome and then advances the clock always releases this wait.
+            _status.Publish();
             var completed = await Task.WhenAny(delayTask, signal.Task).ConfigureAwait(false);
             if (ReferenceEquals(completed, delayTask))
             {
@@ -1228,22 +1233,22 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         public void Pulse() => _completion.TrySetResult();
     }
 
+    /// <summary>
+    /// Holds the live transfer status and the copy that snapshots observe. A transfer
+    /// cycle runs from <see cref="BeginCycle"/> until <see cref="Publish"/>; its
+    /// read, write, state, and diagnostic updates become visible together once the
+    /// runtime has armed its next update-rate or retry wait, so observers never see
+    /// a partially completed cycle or progress whose follow-up wait is not yet scheduled.
+    /// </summary>
     private sealed class MutableStatus
     {
         private readonly Lock _syncRoot = new();
         private readonly string _name;
-        private DxTransferState _state;
-        private int _queueDepth;
         private readonly int _queueCapacity;
-        private long _readCount;
-        private long _writeCount;
-        private int _consecutiveFailures;
-        private DateTimeOffset? _lastReadTimestamp;
-        private DateTimeOffset? _lastWriteTimestamp;
-        private DateTimeOffset? _nextRetryTimestamp;
-        private DxDataValue? _lastSourceValue;
-        private DxWriteResult? _lastWriteResult;
-        private DxTransferDiagnostic? _lastDiagnostic;
+        private int _queueDepth;
+        private bool _inCycle;
+        private Progress _live;
+        private Progress _published;
 
         public MutableStatus(
             string name,
@@ -1251,19 +1256,43 @@ public sealed class DxReferenceEngine : IAsyncDisposable
             int queueCapacity)
         {
             _name = name;
-            _state = state;
             _queueCapacity = queueCapacity;
+            _live.State = state;
+            _published = _live;
+        }
+
+        public void BeginCycle()
+        {
+            lock (_syncRoot)
+            {
+                _live.State = DxTransferState.Starting;
+                _live.NextRetryTimestamp = null;
+                _published = _live;
+                _inCycle = true;
+            }
+        }
+
+        public void Publish()
+        {
+            lock (_syncRoot)
+            {
+                _published = _live;
+                _inCycle = false;
+            }
         }
 
         public void SetState(DxTransferState state)
         {
             lock (_syncRoot)
             {
-                _state = state;
+                _live.State = state;
                 if (state is not DxTransferState.RetryDelay)
                 {
-                    _nextRetryTimestamp = null;
+                    _live.NextRetryTimestamp = null;
                 }
+
+                _published = _live;
+                _inCycle = false;
             }
         }
 
@@ -1279,9 +1308,10 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             lock (_syncRoot)
             {
-                _readCount++;
-                _lastReadTimestamp = timestamp;
-                _lastSourceValue = value;
+                _live.ReadCount++;
+                _live.LastReadTimestamp = timestamp;
+                _live.LastSourceValue = value;
+                PublishIfIdle();
             }
         }
 
@@ -1289,9 +1319,10 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             lock (_syncRoot)
             {
-                _writeCount++;
-                _lastWriteTimestamp = timestamp;
-                _lastWriteResult = result;
+                _live.WriteCount++;
+                _live.LastWriteTimestamp = timestamp;
+                _live.LastWriteResult = result;
+                PublishIfIdle();
             }
         }
 
@@ -1299,9 +1330,10 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             lock (_syncRoot)
             {
-                _state = DxTransferState.Running;
-                _consecutiveFailures = 0;
-                _nextRetryTimestamp = null;
+                _live.State = DxTransferState.Running;
+                _live.ConsecutiveFailures = 0;
+                _live.NextRetryTimestamp = null;
+                PublishIfIdle();
             }
         }
 
@@ -1309,9 +1341,10 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             lock (_syncRoot)
             {
-                _consecutiveFailures++;
-                _lastDiagnostic = diagnostic;
-                return _consecutiveFailures;
+                _live.ConsecutiveFailures++;
+                _live.LastDiagnostic = diagnostic;
+                PublishIfIdle();
+                return _live.ConsecutiveFailures;
             }
         }
 
@@ -1321,9 +1354,10 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             lock (_syncRoot)
             {
-                _state = DxTransferState.RetryDelay;
-                _nextRetryTimestamp = nextRetryTimestamp;
-                _lastDiagnostic = diagnostic;
+                _live.State = DxTransferState.RetryDelay;
+                _live.NextRetryTimestamp = nextRetryTimestamp;
+                _live.LastDiagnostic = diagnostic;
+                PublishIfIdle();
             }
         }
 
@@ -1331,7 +1365,8 @@ public sealed class DxReferenceEngine : IAsyncDisposable
         {
             lock (_syncRoot)
             {
-                _lastDiagnostic = diagnostic;
+                _live.LastDiagnostic = diagnostic;
+                PublishIfIdle();
             }
         }
 
@@ -1341,22 +1376,43 @@ public sealed class DxReferenceEngine : IAsyncDisposable
             {
                 return new(
                     _name,
-                    _state,
+                    _published.State,
                     _queueDepth,
                     _queueCapacity,
-                    _readCount,
-                    _writeCount,
-                    consecutiveFailures: _consecutiveFailures,
-                    lastReadTimestamp: _lastReadTimestamp,
-                    lastWriteTimestamp: _lastWriteTimestamp,
-                    nextRetryTimestamp: _nextRetryTimestamp,
-                    lastSourceValue: _lastSourceValue,
-                    lastWriteResult: _lastWriteResult,
-                    lastDiagnostic: _lastDiagnostic);
+                    _published.ReadCount,
+                    _published.WriteCount,
+                    consecutiveFailures: _published.ConsecutiveFailures,
+                    lastReadTimestamp: _published.LastReadTimestamp,
+                    lastWriteTimestamp: _published.LastWriteTimestamp,
+                    nextRetryTimestamp: _published.NextRetryTimestamp,
+                    lastSourceValue: _published.LastSourceValue,
+                    lastWriteResult: _published.LastWriteResult,
+                    lastDiagnostic: _published.LastDiagnostic);
             }
         }
-    }
 
+        private void PublishIfIdle()
+        {
+            if (!_inCycle)
+            {
+                _published = _live;
+            }
+        }
+
+        private struct Progress
+        {
+            public DxTransferState State;
+            public long ReadCount;
+            public long WriteCount;
+            public int ConsecutiveFailures;
+            public DateTimeOffset? LastReadTimestamp;
+            public DateTimeOffset? LastWriteTimestamp;
+            public DateTimeOffset? NextRetryTimestamp;
+            public DxDataValue? LastSourceValue;
+            public DxWriteResult? LastWriteResult;
+            public DxTransferDiagnostic? LastDiagnostic;
+        }
+    }
     private sealed class EndpointTransferException : Exception
     {
         public EndpointTransferException(
