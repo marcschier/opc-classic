@@ -78,10 +78,14 @@ public sealed class OpcDaGroupConcurrencyTests
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current!.Execution.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(5));
 
+        var firstReadCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Task.Run gets CancellationToken.None so neither delegate can be cancelled before it starts;
+        // cts.Token still governs the calls inside each task.
         Task remover = Task.Run(async () =>
         {
-            // Small initial delay so the reader gets at least one iteration in.
-            await Task.Delay(50, cts.Token);
+            // Wait until the reader has completed at least one ReadAsync.
+            await firstReadCompleted.Task.WaitAsync(cts.Token);
             foreach (int handle in handles)
             {
                 if (cts.Token.IsCancellationRequested)
@@ -90,7 +94,7 @@ public sealed class OpcDaGroupConcurrencyTests
                 }
                 await group.RemoveItemsAsync(new[] { handle }, cts.Token);
             }
-        }, cts.Token);
+        }, CancellationToken.None);
 
         Task<int> reader = Task.Run(async () =>
         {
@@ -101,6 +105,7 @@ public sealed class OpcDaGroupConcurrencyTests
                 {
                     await group.ReadAsync(dataSource: 0, handles, out _, cts.Token);
                     reads++;
+                    firstReadCompleted.TrySetResult();
                 }
             }
             catch (OperationCanceledException)
@@ -108,7 +113,7 @@ public sealed class OpcDaGroupConcurrencyTests
                 // Expected on shutdown.
             }
             return reads;
-        }, cts.Token);
+        }, CancellationToken.None);
 
         await remover;
         cts.Cancel();
