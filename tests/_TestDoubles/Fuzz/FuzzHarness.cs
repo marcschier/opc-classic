@@ -29,6 +29,14 @@ public static class FuzzHarness
     private const int MaxFragmentSize = 65_535;
     private const string IterationsEnvironmentVariable = "OPCCLASSIC_FUZZ_ITERATIONS";
     private const string SeedEnvironmentVariable = "OPCCLASSIC_FUZZ_SEED";
+    private const string TimeoutScaleEnvironmentVariable = "OPCCLASSIC_FUZZ_TIMEOUT_SCALE";
+
+    /// <summary>
+    /// Wall-clock timeout multiplier applied when the CI environment variable is "true".
+    /// Hosted runners show isolated per-parse stalls of up to about 1.9 s on inputs that parse in
+    /// under 35 ms locally, even under load and with coverage collection enabled.
+    /// </summary>
+    public const int CiTimeoutScale = 5;
 
     /// <summary>
     /// Gets the iteration count from OPCCLASSIC_FUZZ_ITERATIONS when it parses as a positive
@@ -41,6 +49,16 @@ public static class FuzzHarness
     /// integer; otherwise returns 0, CsCheck's deterministic default.
     /// </summary>
     public static ulong Seed { get; } = ParseULongEnvironment(SeedEnvironmentVariable);
+
+    /// <summary>
+    /// Gets the multiplier applied to every per-parse wall-clock timeout. Uses
+    /// OPCCLASSIC_FUZZ_TIMEOUT_SCALE when it parses as a positive integer; otherwise
+    /// <see cref="CiTimeoutScale"/> when the CI environment variable is "true", else 1.
+    /// The timeout stays a hard failure at every scale.
+    /// </summary>
+    public static int TimeoutScale { get; } = ParsePositiveIntEnvironment(
+        TimeoutScaleEnvironmentVariable,
+        string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase) ? CiTimeoutScale : 1);
 
     /// <summary>
     /// Edge-weighted byte-array generator with short (0..16), medium (17..1024), and long
@@ -80,7 +98,7 @@ public static class FuzzHarness
     /// <param name="parse">Parser under test.</param>
     /// <param name="allowedExceptions">Closed set of documented parser exception types.</param>
     /// <param name="resultInvariant">Optional invariant checked only after a successful parse.</param>
-    /// <param name="timeoutMs">Maximum allowed wall-clock parse time in milliseconds.</param>
+    /// <param name="timeoutMs">Maximum allowed wall-clock parse time in milliseconds, multiplied by <see cref="TimeoutScale"/>.</param>
     public static void AssertParseDoesNotCrash<T>(
         ReadOnlyMemory<byte> input,
         Func<ReadOnlyMemory<byte>, T> parse,
@@ -333,11 +351,12 @@ public static class FuzzHarness
 
     private static void AssertWithinTimeout(ReadOnlyMemory<byte> input, long elapsedMs, int timeoutMs)
     {
-        if (elapsedMs > timeoutMs)
+        long budgetMs = (long)timeoutMs * TimeoutScale;
+        if (elapsedMs > budgetMs)
         {
             throw CreateFailure(
                 input,
-                $"Parser exceeded timeout of {timeoutMs.ToString(CultureInfo.InvariantCulture)} ms; elapsed {elapsedMs.ToString(CultureInfo.InvariantCulture)} ms.",
+                $"Parser exceeded timeout of {budgetMs.ToString(CultureInfo.InvariantCulture)} ms ({timeoutMs.ToString(CultureInfo.InvariantCulture)} ms x scale {TimeoutScale.ToString(CultureInfo.InvariantCulture)}); elapsed {elapsedMs.ToString(CultureInfo.InvariantCulture)} ms.",
                 innerException: null);
         }
     }
